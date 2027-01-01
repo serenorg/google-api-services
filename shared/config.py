@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     # Seren-funded services fail closed without a gateway credential.
     gateway_secret: str = ""
     google_ai_studio_api_key: str = ""
-    gemini_image_model: str = "gemini-3-pro-image-preview"
+    gemini_image_model: str = "gemini-nano-banana-3"
     youtube_api_key: str = ""
 
     # Google API base URLs

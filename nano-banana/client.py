@@ -1,11 +1,14 @@
-# ABOUTME: HTTP client for Google Gemini 3 Pro Image (Nano Banana Pro) API.
+# ABOUTME: HTTP client for Google's Gemini image models (Nano Banana 3 by default).
 # ABOUTME: Handles request formatting and response parsing for image generation.
 
 import base64
 import httpx
+import logging
 import re
 from typing import Optional, List
 from urllib.parse import urlparse
+
+logger = logging.getLogger(__name__)
 
 
 class GeminiImageClient:
@@ -13,27 +16,23 @@ class GeminiImageClient:
 
     BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 
-    # Available models:
-    # - gemini-2.0-flash-exp: Free tier available, good quality
-    # - gemini-2.5-flash-preview-05-20: Free tier, latest flash
-    # - gemini-3-pro-image-preview: Paid only, highest quality (Nano Banana Pro)
-    DEFAULT_MODEL = "gemini-3-pro-image-preview"
+    DEFAULT_MODEL = "gemini-nano-banana-3"
 
-    # Resolution mapping to image dimensions
-    RESOLUTIONS = {
-        "1k": 1024,
-        "2k": 2048,
-        "4k": 4096,
+    # Gemini's name for each resolution; without one it draws at 1K.
+    IMAGE_SIZES = {
+        "1k": "1K",
+        "2k": "2K",
+        "4k": "4K",
     }
 
-    def __init__(self, api_key: str, model: Optional[str] = None, timeout: int = 60):
+    def __init__(self, api_key: str, model: Optional[str] = None, timeout: int = 120):
         """
         Initialize the Gemini Image client.
 
         Args:
             api_key: Google AI Studio API key
-            model: Model to use (default: gemini-2.0-flash-exp)
-            timeout: Request timeout in seconds (default 60 for image gen)
+            model: Model to use (default: DEFAULT_MODEL)
+            timeout: Request timeout in seconds; a 4K picture takes longest
         """
         self.api_key = api_key
         self.model = model or self.DEFAULT_MODEL
@@ -163,6 +162,28 @@ class GeminiImageClient:
 
         return result
 
+    async def _request_image(self, payload: dict) -> dict:
+        """Send one image request, log the tokens Google bills for it and return the images."""
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                self._get_endpoint(),
+                headers=self._build_headers(),
+                json=payload,
+                timeout=self.timeout,
+            )
+            response.raise_for_status()
+            response_data = response.json()
+        usage = response_data.get("usageMetadata", {})
+        logger.info(
+            "Image request billed: model=%s size=%s input_tokens=%s output_tokens=%s thinking_tokens=%s",
+            self.model,
+            payload["generationConfig"].get("imageConfig", {}).get("imageSize", "default"),
+            usage.get("promptTokenCount"),
+            usage.get("candidatesTokenCount"),
+            usage.get("thoughtsTokenCount"),
+        )
+        return self._parse_response(response_data)
+
     async def generate(
         self,
         prompt: str,
@@ -192,19 +213,12 @@ class GeminiImageClient:
                 "responseModalities": ["TEXT", "IMAGE"],
                 "imageConfig": {
                     "aspectRatio": aspect_ratio,
+                    "imageSize": self.IMAGE_SIZES[resolution],
                 }
             }
         }
 
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                self._get_endpoint(),
-                headers=self._build_headers(),
-                json=payload,
-                timeout=self.timeout,
-            )
-            response.raise_for_status()
-            return self._parse_response(response.json())
+        return await self._request_image(payload)
 
     async def edit(
         self,
@@ -247,15 +261,7 @@ class GeminiImageClient:
             }
         }
 
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                self._get_endpoint(),
-                headers=self._build_headers(),
-                json=payload,
-                timeout=self.timeout,
-            )
-            response.raise_for_status()
-            return self._parse_response(response.json())
+        return await self._request_image(payload)
 
     async def blend(
         self,
@@ -304,12 +310,4 @@ class GeminiImageClient:
             }
         }
 
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                self._get_endpoint(),
-                headers=self._build_headers(),
-                json=payload,
-                timeout=self.timeout,
-            )
-            response.raise_for_status()
-            return self._parse_response(response.json())
+        return await self._request_image(payload)

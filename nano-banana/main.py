@@ -1,5 +1,5 @@
 # ABOUTME: FastAPI application for Nano Banana (Gemini Image) API service.
-# ABOUTME: Exposes REST endpoints that proxy to Google Gemini 3 Pro Image API.
+# ABOUTME: Exposes REST endpoints that proxy to Google's Gemini image API.
 
 import logging
 import sys
@@ -40,7 +40,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Nano Banana API Service",
-    description="REST API wrapper for Google Gemini 3 Pro Image (Nano Banana Pro)",
+    description="REST API wrapper for Google Gemini Nano Banana 3",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -78,8 +78,10 @@ async def generate_image(request: GenerateRequest):
 
     - **prompt**: Text description of the image to generate
     - **aspect_ratio**: Output aspect ratio (default: 1:1)
-    - **resolution**: Output resolution: 1k, 2k, or 4k (default: 1k)
+    - **resolution**: Output resolution: 1k or 2k (default: 1k); /generate/4k draws 4k
     """
+    if request.resolution == "4k":
+        raise HTTPException(status_code=422, detail="Use POST /generate/4k for a 4k image.")
     client = get_client()
     try:
         result = await client.generate(

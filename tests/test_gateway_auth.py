@@ -28,6 +28,12 @@ def test_nano_banana_gateway_access():
                 assert client.post(route, json={}).status_code == 401
                 assert client.post(route, json={}, headers={"X-Seren-Gateway-Secret": "wrong"}).status_code == 401
                 assert client.post(route, json={}, headers={"X-Seren-Gateway-Secret": "test-only-gateway-secret"}).status_code == 422
+            too_large = client.post(
+                "/generate",
+                json={"prompt": "a reaction wheel", "resolution": "4k"},
+                headers={"X-Seren-Gateway-Secret": "test-only-gateway-secret"},
+            )
+            assert too_large.status_code == 422 and "/generate/4k" in too_large.json()["detail"]
             assert client.get("/health").status_code == 200
             for unconfigured in (None, ""):
                 if unconfigured is None:
