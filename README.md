@@ -25,8 +25,10 @@ Each service lives in the directory of the same name (`gmail/`, `calendar/`,
 Nano-banana uses Seren's Gemini key and requires `X-Seren-Gateway-Secret` on
 `/generate`, `/generate/4k`, `/edit` and `/blend`; `/health` remains public.
 Set `GATEWAY_SECRET` and `GOOGLE_AI_STUDIO_API_KEY` for local use. Its Compose
-host port is 8012 and container port is 8003. Deployment reuses the existing
-Gemini Secret Manager reference and binds `nano-banana-gateway-secret`.
+host port is 8012 and container port is 8003. Deployment binds both from Secret
+Manager (`nano-banana-gateway-secret` and `nano-banana-gemini-api-key`). It draws
+with `gemini-nano-banana-3`; set `GEMINI_IMAGE_MODEL` to use another Gemini image
+model.
 
 ## Architecture
 
